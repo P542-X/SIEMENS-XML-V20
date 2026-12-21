@@ -345,3 +345,26 @@ Exportación compilada de un FB con interfaz especial y 7 OB de tipos distintos:
 ## 25. GRAPH generado por XML
 
 Partiendo de un GRAPH exportado se pueden renombrar pasos, añadir pasos, transiciones y ramas alternativas, y escribir acciones (`N` con evento `S1` y asignaciones, incluso de estructuras). Fallos encontrados: el validador del Add-In trataba la CompileUnit como una sola red (corregido en 2.4.9); paso llamado `Error` (reservado); `Remanence` en InOut; `OR` entre Bool en una acción. Resultado: un GRAPH de 7 pasos y 13 transiciones con un protocolo de comunicación completo, 0 errores.
+
+## 26. HMI multiplexado por PLC (Unified) y KOP generado por script
+
+Una HMI estándar multiplexada por el PLC elegido: una DB de vista que rellena el PLC; un menú lateral en una ventana de pantalla, que cambia de menú según el PLC elegido; listas paginadas con huecos fijos; y filtro de avisos por PLC y por socket.
+
+**Unified**
+- **Filtro de avisos**: el comodín de `LIKE` es `*`, no `%`. `Origin` exacto, `AlarmClassName` y `AND` con `LIKE '<prefijo>*'` funcionan.
+- **`Visible` de base**: una dinamización sin entrada para el valor actual deja el valor estático. Hay que ponerlo a `false` cuando la tabla solo muestra, o el objeto no se oculta nunca.
+- **Zonas pulsables**: un campo E/S encima de un botón transparente se queda el clic. La fila pulsable se resuelve con un solo botón con `Text` dinamizado por variable.
+- **Variables**: crearlas solo con conexión, variable PLC y ciclo, para evitar cientos de avisos de campos deshabilitados.
+- **Ventana de pantalla**: una entrada de su tabla a una pantalla borrada no compila.
+
+**KOP en SD**
+- **Word**: solo admite `Eq` y `Ne`.
+- **`Move`**: no admite Bool.
+- **`MoveBlockI`**: no admite UDT.
+- **FC**: los parámetros `String` van sin longitud.
+- **`The network is not supported in this version`**: aparece en algunas redes con varias ramas; se arregla separando.
+- **Constantes de usuario como límite de array**: tienen que existir antes de importar.
+- **DB con una UDT que cambia en la misma importación**: los valores iniciales del miembro nuevo pueden perderse sin aviso.
+
+Todo se generó con scripts y se corrigió en 4–6 importaciones hasta 0 errores.
+
