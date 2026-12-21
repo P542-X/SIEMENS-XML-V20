@@ -649,6 +649,26 @@ Openness no tiene XML de pantallas Unified: el Add-In lee cada objeto con la API
 - **Capas**: la pantalla (`HmiScreen`) solo tiene las composiciones `Dynamizations`, `EventHandlers`, `PropertyEventHandlers` y `ScreenItems`; no hay `Layers` ni la capa de cada objeto. Se asignan a mano: entrega la tabla objeto → capa.
 - Sobrescribir una pantalla vacía sus objetos, dinamizaciones y eventos y los vuelve a crear; la pantalla se conserva (las referencias a ella siguen valiendo).
 - Clic derecho sobre una pantalla Unified: el menú *XML* sale vacío (TIA V20 no pasa las pantallas al Add-In). Se exporta con *Exportar pantallas Unified…* y se importa con *Importar ficheros*, las dos sobre **el panel**.
+- **Filtro del control de avisos** (`HmiAlarmControl`), comprobado en runtime en MTP1500. Se pone por script, en el evento `Loaded` de la pantalla o en un botón:
+  `Screen.FindItem("<control>").Filter = "<expresión>";`
+  - El comodín de `LIKE` es **`*`**: `Origin LIKE 'PLC1*'` sí filtra. Con **`%`** no sale ningún aviso (ni en `Origin` ni en `AlarmText`).
+  - Sí valen `Origin = '<texto exacto>'`, `AlarmClassName = '<clase>'` y la combinación `AlarmClassName = '<clase>' AND Origin LIKE '<prefijo>*'`, también con caracteres especiales como `·` en el texto.
+  - Para filtrar por equipo o por socket, pon en el `Origin` de cada aviso un prefijo común (`<PLC> · <socket> · <DB>`) y filtra con `LIKE '<PLC> ·*'` o con el origen exacto.
+- **Evento de pantalla `Loaded`**: `{"$tipo": "HmiScreenEventHandler", "EventType": "Loaded", "Script": {…}}` en `EventHandlers` de la pantalla (cópialo de una exportación). Los scripts leen y escriben variables con `Tags("x").Read()` y `Tags("x").Write(v)`; funciona también con variables que la pantalla no muestra.
+- **`Visible` de base y dinamización**: si la tabla de valores no tiene entrada para el valor actual, la propiedad se queda con su valor estático.
+  - Si la dinamización solo tiene la entrada que **muestra** (`1 → true`), pon `"Visible": false` de base. Si no, el objeto no se oculta nunca.
+  - Si solo tiene la que **oculta** (`10 → false`), deja `"Visible": true`. Al copiar objetos de una exportación, respeta su `Visible`.
+- **Zonas pulsables**: un `HmiIOField` que tapa un botón transparente se queda la pulsación: se ve el borde azul del foco y el botón no se entera. Para una fila con texto variable que se pulsa, usa **un solo `HmiButton`**:
+  - texto con `TagDynamization` de `Text` a una variable String (comprobado);
+  - colores con `BackColor`/`ForeColor`;
+  - el script en el propio botón.
+
+  Para un botón transparente encima de un dibujo, copia uno que ya funcione (`BackColor` `#00000000`, `Opacity` 1).
+- **Variables con conexión al PLC**: escribe solo `$tipo`, `$nombre`, `Connection`, `PlcTag`, `AcquisitionCycle` y `AcquisitionMode`. Con todas las propiedades de la exportación sale un aviso por propiedad (`Set is not allowed for disabled fields`), unos 16 por variable, porque TIA las toma del PLC.
+- **Ventana de pantalla con tabla de valores** (`Screen` dinamizado por número):
+  - Una entrada a una pantalla borrada da error al compilar (`The object '<pantalla>' of type 'Range' at entry '<n>' … does not exist`): quita la entrada antes de borrar la pantalla.
+  - Un script que pone un número sin entrada deja la ventana en su pantalla estática.
+- **Capas**: al sobrescribir una pantalla, sus objetos vuelven a la capa 0. Nombra cada objeto con el prefijo de su capa (`L00_`, `L01_`… `L31_`) para que el usuario las reasigne por el nombre.
 - El usuario importa eligiendo **el panel Unified** (no el PLC) en *Importar ficheros*. El Add-In guarda el proyecto, copia lo sobrescrito en `Import_XML\copia_unified_<fecha>\`, compila el HMI y deja `resumen_unified_<fecha>.txt` (pantalla por pantalla, con avisos de propiedades no aplicadas). Comprobar en la simulación de runtime.
 
 ---
@@ -854,6 +874,13 @@ Miembros: `<Member Name="X" Datatype="Int" Remanence="NonRetain" Accessibility="
 | `The composition already contains an object with the same … Name` | Ya existe | Responder **Sí** a sobrescribir |
 | Compila pero todo FALSE en PLCSIM | CPU en STOP o no cargado | *Diagnostics buffer*; cargar *Software (all)*; CPU igual a la del proyecto |
 | `Maximum program cycle time exceeded` | Ciclo demasiado largo (PLCSIM) | Proyecto de pruebas limpio, o subir el tiempo de ciclo máximo |
+| `Data type Word is not permitted here` | `Gt`/`Ge`/`Lt`/`Le` con `SrcType := Word` | Con Word solo `Eq` y `Ne`: escribe las comparaciones como igualdades |
+| `Data type Bool is not permitted here` (en `Move`) | `Move` con un Bool | Contactos y bobinas (`Contact` + `S_Coil`/`R_Coil`/`Coil`) |
+| `The data type <UDT> of the actual parameter does not match …` (MOVE_BLK) | `MoveBlockI` con elementos de un array de UDT | Bucle con `Move` elemento a elemento (`Move` sí admite UDT del mismo tipo) |
+| `Please remove the length specification` (interfaz de FC) | Parámetro `String[n]` en una FC | `String` sin longitud en la interfaz de la FC |
+| `The network is not supported in this version` | Red con varias ramas que TIA no acepta. Visto: `MIN` seguida de `Move`; llamada a una FC junto a otras ramas | Separar en una red por rama (lo de la sección 6.5: lo dudoso, solo) |
+| `The used constant '"X"' is not defined` | Constante de usuario usada como límite de array (`Array[1.."X"]`) que no existe en el PLC | Crear la constante a mano antes de importar (no hay XML comprobado de constantes de usuario) o poner el número |
+| Valores iniciales de un miembro nuevo vacíos (sin error) | DB en SD con asignaciones a un miembro que se añade a su UDT en la misma importación | Comprobar el *Start value* tras importar; si falta, reimportar solo el DB. En la CPU: *Load start values as actual values* o carga con reinicialización |
 
 ---
 
